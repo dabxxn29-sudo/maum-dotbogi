@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native'
-import { decideEmotion, findEmotionByPiece, findDyad, UNKNOWN } from './emotions'
+import { EMOTIONS, decideEmotion, findEmotionByPiece, findRecordDyad, UNKNOWN, LEVELS, CAUSES } from './emotions'
 import { KINDS } from './pieceAi'
 import WheelBar from './WheelBar'
 import { SoloOrb, MixOrb } from './Orb'
@@ -12,15 +12,25 @@ import { toKoreanDate, COLORS } from './common'
 export default function WeatherCard({ record, commentLoading }) {
   const [back, setBack] = useState(false)
 
-  const emotion = decideEmotion(record.pieces) || UNKNOWN
-  const mix = findDyad(record.pieces)
+  // 사용자가 고른 '가장 가까운 감정'을 카드의 대표 감정으로
+  const emotion = EMOTIONS.filter((e) => e.id == record.baseId)[0] || decideEmotion(record.pieces) || UNKNOWN
+  const cause = CAUSES.filter((c) => c.id == record.causeId)[0]
+  const mix = findRecordDyad(record)
 
   // 감정바퀴 띠에서 켤 칸
-  const litIds = []
+  const litIds = record.baseId ? [record.baseId] : []
   for (const name of record.pieces) {
     const e = findEmotionByPiece(name)
     if (!litIds.includes(e.id)) litIds.push(e.id)
   }
+  for (const id of record.withIds || []) {
+    if (!litIds.includes(id)) litIds.push(id) // 함께 느낀 감정도 켜기
+  }
+
+  // 마음의 세기: ●●●○○ 꽤
+  const levelInfo = LEVELS.filter((l) => l.n == record.level)[0]
+  let dots = ''
+  for (let i = 1; i <= 5; i++) dots += i <= record.level ? '●' : '○'
 
   // 복합 감정이면 바깥 테두리와 안쪽 테두리를 두 감정 색으로
   const outerColor = mix ? mix.first.color : emotion.color
@@ -57,12 +67,19 @@ export default function WeatherCard({ record, commentLoading }) {
             <View style={styles.wheel}>
               <WheelBar litIds={litIds} />
             </View>
+            {levelInfo && <Text style={styles.level}>세기 {dots} {levelInfo.word}</Text>}
 
             <View style={styles.pieceRow}>
-              {record.pieces.length == 0 && <Text style={[styles.piece, styles.unknownPiece]}>{UNKNOWN.label}</Text>}
+              {record.pieces.length == 0 && <Text style={[styles.piece, styles.unknownPiece]}>세부 감정은 아직 들여다보는 중</Text>}
               {record.pieces.map((name) => (
                 <Text style={[styles.piece, { backgroundColor: findEmotionByPiece(name).color }]}>{name}</Text>
               ))}
+            </View>
+
+            {/* 뭉뚱그린 처음 표현 → 숨은 감정 */}
+            <View style={styles.infoBox}>
+              <Text style={styles.info}><Text style={styles.infoLabel}>처음 표현  </Text>"{record.diary}"</Text>
+              {cause && <Text style={styles.info}><Text style={styles.infoLabel}>이유  </Text>{cause.label}</Text>}
             </View>
 
             <View style={styles.hintPill}>
@@ -100,7 +117,7 @@ export default function WeatherCard({ record, commentLoading }) {
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 24, padding: 6, height: 440, backgroundColor: COLORS.card, borderWidth: 3 },
+  card: { borderRadius: 24, padding: 6, height: 520, backgroundColor: COLORS.card, borderWidth: 3 },
   inner: { flex: 1, borderRadius: 18, borderWidth: 2, padding: 16 },
   face: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   date: { fontSize: 13, color: COLORS.quiet },
@@ -111,11 +128,15 @@ const styles = StyleSheet.create({
   mixName: { fontSize: 32, fontWeight: 'bold', color: COLORS.ink, marginTop: 2 },
   formula: { fontSize: 14, color: COLORS.quiet, marginTop: 4 },
 
+  level: { fontSize: 12, color: COLORS.quiet, marginTop: 6 },
   wheel: { marginTop: 14 },
   pieceRow: { flexDirection: 'row', marginTop: 12 },
   piece: { margin: 4, padding: 7, borderRadius: 14, fontSize: 13, color: COLORS.onColor, backgroundColor: COLORS.paper },
   unknownPiece: { color: COLORS.ink },
 
+  infoBox: { marginTop: 10, padding: 10, borderRadius: 12, backgroundColor: COLORS.paper },
+  info: { fontSize: 13, color: COLORS.ink, marginTop: 2 },
+  infoLabel: { color: COLORS.quiet },
   hintPill: { backgroundColor: COLORS.subTabOn, borderRadius: 8, padding: 6, marginTop: 14 },
   hint: { fontSize: 12, color: COLORS.accent },
   backMix: { fontSize: 13, color: COLORS.star },

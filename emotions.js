@@ -117,14 +117,19 @@ export const DYADS = [
   { a: 'anticipation', b: 'joy', name: '낙관', meaning: '앞으로 좋은 일이 있을 거라 믿는 마음' },
 ]
 
-// 고른 조각들에서 복합 감정 찾기
-// 결과: { dyad, first, second } (first, second는 기본 감정) / 없으면 null
-export const findDyad = (pieceNames) => {
+// 조각들이 속한 기본 감정 id 목록 (겹치지 않게)
+export const emotionIdsOf = (pieceNames) => {
   const ids = []
   for (const name of pieceNames) {
     const e = findEmotionByPiece(name)
     if (e && !ids.includes(e.id)) ids.push(e.id)
   }
+  return ids
+}
+
+// 기본 감정 id 목록에서 복합 감정 찾기
+// 결과: { dyad, first, second } (first, second는 기본 감정) / 없으면 null
+export const findDyadByIds = (ids) => {
   for (const d of DYADS) {
     if (ids.includes(d.a) && ids.includes(d.b)) {
       const first = EMOTIONS.filter((e) => e.id == d.a)[0]
@@ -134,3 +139,65 @@ export const findDyad = (pieceNames) => {
   }
   return null
 }
+
+// 고른 조각들에서 복합 감정 찾기
+export const findDyad = (pieceNames) => findDyadByIds(emotionIdsOf(pieceNames))
+
+// 기록 하나의 복합 감정: 고른 조각 + "함께 느낀 감정"까지 합쳐서 찾는다
+export const findRecordDyad = (record) => {
+  const ids = emotionIdsOf(record.pieces)
+  if (record.baseId && !ids.includes(record.baseId)) ids.unshift(record.baseId)
+  for (const id of record.withIds || []) {
+    if (!ids.includes(id)) ids.push(id)
+  }
+  return findDyadByIds(ids)
+}
+
+// ───────── 마음 쪼개기: 원인과 세기 ─────────
+export const CAUSES = [
+  { id: 'expect', label: '기대가 어긋났어요', phrase: '기대했던 일이 이루어지지 않아서' },
+  { id: 'busy', label: '할 일이 너무 많아요', phrase: '해야 할 일이 너무 많아서' },
+  { id: 'people', label: '누군가의 말이나 행동', phrase: '누군가의 말이나 행동 때문에' },
+  { id: 'achieve', label: '바라던 일이 이루어졌어요', phrase: '바라던 일이 이루어져서' },
+  { id: 'unexpected', label: '예상 못 한 일이 생겼어요', phrase: '생각지도 못한 일이 생겨서' },
+  { id: 'unknown', label: '잘 모르겠어요', phrase: '' },
+]
+
+export const LEVELS = [
+  { n: 1, word: '살짝' },
+  { n: 2, word: '조금' },
+  { n: 3, word: '꽤' },
+  { n: 4, word: '많이' },
+  { n: 5, word: '아주 많이' },
+]
+
+// ───────── 규칙으로 만드는 표현 문장 (AI가 실패했을 때 사용) ─────────
+// 받침이 있는지: '함'(받침 ㅁ) → true, '렘'(받침 ㅁ) → true, '기' → false
+const hasBatchim = (word) => {
+  const code = word.charCodeAt(word.length - 1) - 0xac00
+  return code >= 0 && code <= 11171 && code % 28 != 0
+}
+// '서운함', '어이없음' → '서운함과 어이없음'
+const joinKo = (words) => {
+  let out = ''
+  for (let i = 0; i < words.length; i++) {
+    out += words[i]
+    if (i < words.length - 1) out += hasBatchim(words[i]) ? '과 ' : '와 '
+  }
+  return out
+}
+
+export const ruleExpression = (pieceNames, causeId, level, withIds) => {
+  const cause = CAUSES.filter((c) => c.id == causeId)[0]
+  const word = LEVELS.filter((l) => l.n == level)[0].word
+  const start = cause && cause.phrase != '' ? cause.phrase + ' ' : '오늘은 '
+  if (pieceNames.length == 0) {
+    return `${start}마음이 ${word} 출렁였지만, 아직 정확한 이름은 찾는 중이다.`
+  }
+  const names = joinKo(pieceNames)
+  let sentence = `${start}${word} ${names}${hasBatchim(names) ? '을' : '를'} 느꼈다.`
+  const withLabels = EMOTIONS.filter((e) => (withIds || []).includes(e.id)).map((e) => e.label)
+  if (withLabels.length > 0) sentence += ` 한편으로는 ${joinKo(withLabels)}도 함께 느껴졌다.`
+  return sentence
+}
+

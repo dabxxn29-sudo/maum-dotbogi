@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native'
-import { EMOTIONS, findEmotionByPiece, findDyad, UNKNOWN } from './emotions'
+import { EMOTIONS, findEmotionByPiece, findRecordDyad, UNKNOWN } from './emotions'
 import { todayString, COLORS } from './common'
 
 // 이번 달 감정 통계
@@ -55,10 +55,20 @@ export default function StatsView({ records }) {
   let allPieces = 0
   for (const e of EMOTIONS) allPieces += e.pieces.length
 
+  // ── 이번 달 평균 세기 ──
+  let levelSum = 0
+  let levelCount = 0
+  for (const r of monthly) {
+    if (r.level != null) {
+      levelSum += r.level
+      levelCount += 1
+    }
+  }
+
   // ── 이번 달 복합 감정 ──
   const mixes = []
   for (const r of monthly) {
-    const m = findDyad(r.pieces)
+    const m = findRecordDyad(r)
     if (m == null) continue
     const found = mixes.filter((x) => x.name == m.dyad.name)[0]
     if (found) found.count += 1
@@ -81,6 +91,9 @@ export default function StatsView({ records }) {
     <View>
       <Text style={styles.title}>이번 달 감정 통계</Text>
       <Text style={styles.help}>이번 달 고른 마음 조각 {total}개를 100칸으로 나타냈어요.</Text>
+      {levelCount > 0 && (
+        <Text style={styles.levelLine}>이번 달 마음의 평균 세기 {(levelSum / levelCount).toFixed(1)} / 5</Text>
+      )}
 
       {/* 조각 격자 그래프 */}
       <View style={styles.gridWrap}>
@@ -158,6 +171,7 @@ const styles = StyleSheet.create({
   legendColor: { width: 12, height: 12, borderRadius: 3, marginRight: 4 },
   legendText: { fontSize: 12, color: COLORS.ink },
   section: { fontSize: 16, fontWeight: 'bold', color: COLORS.ink, marginTop: 20 },
+  levelLine: { fontSize: 14, color: COLORS.star, marginTop: 6 },
   mixRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8, padding: 10, borderRadius: 12, backgroundColor: COLORS.paper },
   mixDot: { width: 18, height: 18, borderRadius: 9 },
   mixDotRight: { marginLeft: -6, marginRight: 10 },

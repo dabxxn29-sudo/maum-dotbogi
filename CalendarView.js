@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native'
-import { decideEmotion, findDyad, UNKNOWN } from './emotions'
+import { decideEmotion, findRecordDyad, UNKNOWN } from './emotions'
 import { toDateString, toKoreanDate, todayString, COLORS } from './common'
 
 const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토']
@@ -89,7 +89,7 @@ export default function CalendarView({ records }) {
             return (
               <Text style={styles.detailText}>
                 {emotion.icon} {r.pieces.length > 0 ? r.pieces.join(', ') : UNKNOWN.label}
-                {findDyad(r.pieces) ? `  ✦ ${findDyad(r.pieces).dyad.name}` : ''}
+                {findRecordDyad(r) ? `  ✦ ${findRecordDyad(r).dyad.name}` : ''}
               </Text>
             )
           })}

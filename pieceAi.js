@@ -1,5 +1,5 @@
-import { chatHistory } from './llmapi_groq'
-import { EMOTIONS, decideEmotion, findDyad } from './emotions'
+import { chat, chatHistory } from './llmapi_groq'
+import { EMOTIONS, CAUSES, LEVELS, findRecordDyad } from './emotions'
 import { RECOMMENDATIONS, pickSome } from './recommendations'
 
 // ───────── 지식 기반 (수업 13장 예제 4번 방식) ─────────
@@ -64,15 +64,12 @@ export const findPieces = (diary, onResult) => {
 
 // ───────── 감정 카드 뒷면: 오늘 마음에 건네는 작은 추천 ─────────
 // 감정별 추천 후보 중 몇 개를 무작위로 뽑아 AI에게 주고, AI는 그 안에서 하나를 고른다
-// → 같은 추천이 반복되지 않고, 없는 곡을 지어내지 않는다
-// 결과: { kind: '음식', item: '...', reason: '...', line: '...' }, 오류가 나면 null
+// → 같은 추천이 반복되지 않고, 목록에 없는 것(없는 곡 등)을 지어내지 않는다
+// 결과: { kind, item, reason, line }, 오류가 나면 null
 export const KINDS = { 음식: '🍽', 음악: '🎧', 활동: '🚶', 휴식: '🛋' }
 
-export const askComment = (diary, pieceNames, recentItems, onComment) => {
-  const emotion = decideEmotion(pieceNames)
-  const pool = RECOMMENDATIONS[emotion ? emotion.id : 'unknown']
-
-  // 종류마다 후보 뽑기 (최근에 추천한 것은 빼고)
+export const askComment = (record, recentItems, onComment) => {
+  const pool = RECOMMENDATIONS[record.baseId] || RECOMMENDATIONS.unknown
   const candidates = {
     음식: pickSome(pool.음식, 2, recentItems),
     활동: pickSome(pool.활동, 3, recentItems),
@@ -82,15 +79,19 @@ export const askComment = (diary, pieceNames, recentItems, onComment) => {
   const kindNames = Object.keys(candidates).filter((k) => candidates[k].length > 0)
   const candidateText = kindNames.map((k) => `[${k}] ${candidates[k].join(' / ')}`).join('\n')
 
-  const mix = findDyad(pieceNames)
-  const pieceText = (pieceNames.length > 0 ? pieceNames.join(', ') : '(아직 이름 붙이지 않음)') +
-    (mix ? ` (두 감정이 겹친 복합 감정: ${mix.dyad.name})` : '')
+  const base = EMOTIONS.filter((e) => e.id == record.baseId)[0]
+  const cause = CAUSES.filter((c) => c.id == record.causeId)[0]
+  const word = LEVELS.filter((l) => l.n == record.level)[0].word
+  const mix = findRecordDyad(record)
   const prompt = `당신은 친구의 기분을 잘 읽고, 오늘 바로 해 볼 수 있는 작은 것을 툭 건네는 센스 있는 친구입니다.
-친구가 오늘의 한 줄 일기를 쓰고, 감정 사전에서 자신의 마음 조각을 직접 골랐습니다.
-아래 추천 후보 중에서 오늘 일기에 가장 잘 맞는 것 하나를 골라 주세요.
+친구가 자기 마음을 감정바퀴로 들여다보고 아래처럼 정리했습니다.
+추천 후보 중에서 오늘 마음에 가장 잘 맞는 것 하나를 골라 주세요.
 
-일기 : ${diary}
-친구가 고른 마음 조각 : ${pieceText}
+처음 표현 : ${record.diary}
+가장 가까운 감정 : ${base ? base.label : '모름'}
+세부 감정 : ${record.pieces.length > 0 ? record.pieces.join(', ') : '잘 모르겠음'}
+이유 : ${cause ? cause.label : '잘 모르겠음'}
+세기 : ${record.level}/5 (${word})${mix ? `\n두 감정이 섞인 복합 감정 : ${mix.dyad.name}` : ''}
 
 추천 후보
 ${candidateText}
@@ -100,25 +101,23 @@ ${candidateText}
 - 아래 형식 네 줄로만 답하세요.
 종류: (${kindNames.join(', ')} 중 하나)
 추천: (고른 후보 문구 그대로)
-이유: (일기 내용과 연결해 이 추천이 어울리는 이유, 25자 안팎 한 문장)
+이유: (이 추천이 오늘 마음에 어울리는 이유, 25자 안팎 한 문장)
 한마디: (친구에게 건네는 짧은 말, 20자 안팎 한 문장)
 - 말투는 친구처럼 가볍고 담백하게. 과장하거나 감동적인 말투는 쓰지 마세요.
 - "감사해요", "솔직하게 표현해 주셔서", "충분히 그럴 수 있어요", "힘내세요", "~셨겠어요" 같은 상투적인 위로 표현은 쓰지 마세요.
 - 감정을 진단하거나 충고하지 마세요.
-- 일기에 스스로를 해치고 싶다는 등 위험한 내용이 있으면, 종류는 휴식으로 하고 한마디에 자살예방상담전화 109에 연락해 보라는 안내를 넣으세요.`
+- 처음 표현에 스스로를 해치고 싶다는 등 위험한 내용이 있으면, 종류는 휴식으로 하고 한마디에 자살예방상담전화 109에 연락해 보라는 안내를 넣으세요.`
 
   chatHistory(prompt, initial, (result) => {
     if (result == null) {
       onComment(null)
       return
     }
-    // "추천: ..." 같은 줄에서 ':' 뒤의 내용만 꺼내기
     const lines = result.split('\n')
     const pick = (label) => {
       const line = lines.filter((l) => l.includes(label + ':'))[0]
       return line ? line.slice(line.indexOf(':') + 1).trim() : ''
     }
-    let kind = pick('종류')
     let item = pick('추천')
     let reason = pick('이유')
     const line = pick('한마디')
@@ -133,7 +132,6 @@ ${candidateText}
       }
     }
     if (found == null) {
-      // 후보에 없는 답이면, 후보 중 하나로 바꾸고 이유는 비워 둔다
       const k = kindNames.includes('활동') ? '활동' : kindNames[0]
       found = { kind: k, item: candidates[k][0] }
       reason = ''

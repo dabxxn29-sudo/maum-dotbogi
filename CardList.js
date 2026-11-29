@@ -1,19 +1,22 @@
 import { useState } from 'react'
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native'
+import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native'
 import WeatherCard from './WeatherCard'
 import PiecesScreen from './PiecesScreen'
-import { decideEmotion, findDyad, UNKNOWN } from './emotions'
+import { EMOTIONS, decideEmotion, findRecordDyad, UNKNOWN, LEVELS } from './emotions'
 import { toKoreanDate, COLORS } from './common'
 
 const PAGE_SIZE = 4 // 한 번에 보여 줄 카드 수
 
 // 카드 목록: 최신순으로 4개씩 보여 주고, 누르면 감정 카드 상세
-// 상세에서 조각 다시 고르기(수정)와 삭제를 할 수 있다
-export default function CardList({ records, commentLoadingId, onUpdatePieces, onDelete }) {
+// 상세에서 표현 고치기, 조각 다시 고르기(수정)와 삭제를 할 수 있다
+export default function CardList({ records, commentLoadingId, onUpdatePieces, onUpdateExpression, onDelete }) {
   const [page, setPage] = useState(0)
   const [openId, setOpenId] = useState(null)   // 상세로 연 기록
   const [editing, setEditing] = useState(false) // 조각 다시 고르는 중
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [filterId, setFilterId] = useState('all')   // 감정별 보기
+  const [editExpr, setEditExpr] = useState(false)   // 표현 고치는 중
+  const [draft, setDraft] = useState('')            // 고치는 중인 표현
 
   const open = records.filter((r) => r.id == openId)[0]
 
@@ -21,6 +24,7 @@ export default function CardList({ records, commentLoadingId, onUpdatePieces, on
     setOpenId(null)
     setEditing(false)
     setConfirmDelete(false)
+    setEditExpr(false)
   }
 
   // ── 조각 다시 고르기 (수정) ──
@@ -58,8 +62,36 @@ export default function CardList({ records, commentLoadingId, onUpdatePieces, on
         <WeatherCard record={open} commentLoading={commentLoadingId == open.id} />
 
         <View style={styles.diaryBox}>
-          <Text style={styles.diaryLabel}>그날의 일기</Text>
-          <Text style={styles.diaryText}>{open.diary}</Text>
+          <Text style={styles.diaryLabel}>처음 표현</Text>
+          <Text style={styles.beforeText}>"{open.diary}"</Text>
+
+          <Text style={[styles.diaryLabel, styles.gap]}>구체적으로 말하면</Text>
+          {!editExpr && <Text style={styles.diaryText}>{open.expression || '아직 표현 문장이 없어요.'}</Text>}
+          {editExpr && (
+            <TextInput style={styles.exprInput} value={draft} multiline onChangeText={(t) => setDraft(t)} />
+          )}
+
+          {!editExpr && (
+            <TouchableOpacity onPress={() => { setDraft(open.expression || ''); setEditExpr(true) }}>
+              <Text style={styles.small}>✏️ 표현 고치기</Text>
+            </TouchableOpacity>
+          )}
+          {editExpr && (
+            <View style={styles.editRow}>
+              <TouchableOpacity onPress={() => setEditExpr(false)}>
+                <Text style={styles.small}>취소</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  if (draft.trim() == '') { alert('표현 문장을 적어 주세요.'); return }
+                  onUpdateExpression(open.id, draft.trim())
+                  setEditExpr(false)
+                }}
+              >
+                <Text style={[styles.small, styles.save]}>저장</Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
         <View style={styles.divider} />
 
@@ -85,7 +117,13 @@ export default function CardList({ records, commentLoadingId, onUpdatePieces, on
   }
 
   // ── 목록 ──
-  const sorted = [...records].sort((a, b) => (a.date == b.date ? b.id - a.id : a.date < b.date ? 1 : -1)) // 최신순
+  // 감정별 보기: 대표 감정이 고른 감정인 기록만
+  const filtered = records.filter((r) => {
+    if (filterId == 'all') return true
+    const e = decideEmotion(r.pieces)
+    return filterId == 'unknown' ? e == null : e != null && e.id == filterId
+  })
+  const sorted = [...filtered].sort((a, b) => (a.date == b.date ? b.id - a.id : a.date < b.date ? 1 : -1)) // 최신순
   const lastPage = Math.max(0, Math.ceil(sorted.length / PAGE_SIZE) - 1)
   const nowPage = Math.min(page, lastPage)
   const shown = sorted.slice(nowPage * PAGE_SIZE, nowPage * PAGE_SIZE + PAGE_SIZE)
@@ -93,17 +131,35 @@ export default function CardList({ records, commentLoadingId, onUpdatePieces, on
   return (
     <View>
       <Text style={styles.title}>나의 감정 카드 {records.length}장</Text>
-      {records.length == 0 && <Text style={styles.help}>아직 기록이 없어요. 오늘의 마음을 먼저 적어 보세요.</Text>}
+      {records.length == 0 && <Text style={styles.help}>아직 기록이 없어요. 마음 표현하기에서 먼저 적어 보세요.</Text>}
+
+      {/* 감정별 보기 */}
+      {[[{ id: 'all', icon: '', label: '전체' }, ...EMOTIONS.slice(0, 4)], EMOTIONS.slice(4, 8)].map((row) => (
+        <View style={styles.filterRow}>
+          {row.map((e) => (
+            <TouchableOpacity
+              style={[styles.filter, filterId == e.id ? styles.filterOn : null]}
+              onPress={() => { setFilterId(e.id); setPage(0) }}
+            >
+              <Text style={[styles.filterText, filterId == e.id ? styles.filterTextOn : null]}>{e.icon} {e.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      ))}
+      {records.length > 0 && filtered.length == 0 && <Text style={styles.help}>이 감정의 기록은 아직 없어요.</Text>}
 
       {shown.map((r) => {
         const emotion = decideEmotion(r.pieces) || UNKNOWN
-        const mix = findDyad(r.pieces)
+        const mix = findRecordDyad(r)
         return (
           <TouchableOpacity style={[styles.item, { backgroundColor: emotion.color }]} onPress={() => setOpenId(r.id)}>
             <Text style={styles.itemIcon}>{emotion.icon}</Text>
             <View style={styles.itemBody}>
               <Text style={styles.itemDate}>{toKoreanDate(r.date)} · {mix ? `✦ ${mix.dyad.name}` : emotion.id ? emotion.label : emotion.weather}</Text>
               <Text style={styles.itemPieces}>{r.pieces.length > 0 ? r.pieces.join(', ') : UNKNOWN.label}</Text>
+              {r.level != null && (
+                <Text style={styles.itemLevel}>세기 {r.level} · {LEVELS.filter((l) => l.n == r.level)[0].word}</Text>
+              )}
             </View>
           </TouchableOpacity>
         )
@@ -125,6 +181,18 @@ export default function CardList({ records, commentLoadingId, onUpdatePieces, on
 }
 
 const styles = StyleSheet.create({
+  beforeText: { fontSize: 14, color: COLORS.quiet, marginTop: 4 },
+  gap: { marginTop: 12 },
+  exprInput: { height: 80, marginTop: 6, padding: 10, borderRadius: 12, backgroundColor: COLORS.paper, fontSize: 15, color: COLORS.ink },
+  small: { fontSize: 13, color: COLORS.accent, marginTop: 10 },
+  save: { fontWeight: 'bold' },
+  editRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  filterRow: { flexDirection: 'row', marginTop: 6 },
+  filter: { flex: 1, margin: 2, padding: 6, borderRadius: 10, borderWidth: 1, borderColor: COLORS.line, alignItems: 'center' },
+  filterOn: { backgroundColor: COLORS.accent, borderColor: COLORS.accent },
+  filterText: { fontSize: 12, color: COLORS.ink },
+  filterTextOn: { color: COLORS.onAccent, fontWeight: 'bold' },
+  itemLevel: { fontSize: 12, color: COLORS.onColor, marginTop: 2 },
   title: { fontSize: 18, fontWeight: 'bold', color: COLORS.ink },
   help: { fontSize: 13, color: COLORS.quiet, marginTop: 6 },
   item: { flexDirection: 'row', alignItems: 'center', borderRadius: 16, padding: 14, marginTop: 10 },

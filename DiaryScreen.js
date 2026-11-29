@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native'
 import { todayString, toKoreanDate, COLORS, MAX_LENGTH } from './common'
 
-// 1번 화면: 오늘의 한 줄 일기 쓰기
+// 1번 화면: 처음 표현 (짧고 뭉뚱그린 말이어도 괜찮다)
+const EXAMPLES = ['오늘 너무 짜증 나', '그냥 힘들어', '기분이 좀 이상해', '오늘 좋았어']
 export default function DiaryScreen({ onSave }) {
   const [text, setText] = useState('')
   const [cut, setCut] = useState(false) // 50자를 넘어서 잘렸는지
@@ -25,8 +26,8 @@ export default function DiaryScreen({ onSave }) {
   return (
     <View style={styles.card}>
       <Text style={styles.date}>{toKoreanDate(todayString())}</Text>
-      <Text style={styles.question}>오늘 하루, 어떤 마음이었나요?</Text>
-      <Text style={styles.guide}>있었던 일이나 느낀 점을 한 줄로 편하게 적어 주세요.</Text>
+      <Text style={styles.question}>지금 마음을 한마디로 말해 볼까요?</Text>
+      <Text style={styles.guide}>"짜증 나", "힘들어"처럼 짧고 뭉뚱그린 말이어도 괜찮아요. 다음 단계에서 함께 구체적으로 나눠 볼게요.</Text>
 
       <TextInput
         style={styles.input}
@@ -35,13 +36,24 @@ export default function DiaryScreen({ onSave }) {
         onChangeText={onChangeText}
       />
 
+      <Text style={styles.exampleLabel}>이런 말로 시작해도 좋아요</Text>
+      {[EXAMPLES.slice(0, 2), EXAMPLES.slice(2, 4)].map((row) => (
+        <View style={styles.exampleRow}>
+          {row.map((ex) => (
+            <TouchableOpacity style={styles.example} onPress={() => onChangeText(ex)}>
+              <Text style={styles.exampleText}>{ex}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      ))}
+
       <View style={styles.countRow}>
         {cut && <Text style={styles.cut}>{MAX_LENGTH}자를 넘는 부분은 잘렸어요</Text>}
         <Text style={styles.count}>{text.length} / {MAX_LENGTH}</Text>
       </View>
 
       <TouchableOpacity style={styles.button} onPress={onPressSave}>
-        <Text style={styles.buttonText}>마음 조각 찾기</Text>
+        <Text style={styles.buttonText}>다음</Text>
       </TouchableOpacity>
     </View>
   )
@@ -67,6 +79,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: COLORS.ink,
   },
+  exampleLabel: { fontSize: 13, color: COLORS.quiet, marginTop: 12 },
+  exampleRow: { flexDirection: 'row', marginTop: 6 },
+  example: { flex: 1, margin: 3, padding: 8, borderRadius: 12, borderWidth: 1, borderColor: COLORS.line, alignItems: 'center' },
+  exampleText: { fontSize: 13, color: COLORS.ink },
   countRow: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 6 },
   cut: { fontSize: 12, color: COLORS.danger || '#C0504D', marginRight: 8 },
   count: { fontSize: 12, color: COLORS.quiet },

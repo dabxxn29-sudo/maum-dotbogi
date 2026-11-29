@@ -11,7 +11,8 @@ const MAX_PIECES = 3 // 한 번에 고를 수 있는 조각 수
 // - "잘 모르겠어요"를 고를 수도 있다
 export default function PiecesScreen({
   diary, aiPieces, onConfirm, onBack,
-  title = 'AI가 찾은 마음 조각', backLabel = '일기 다시 쓰기',
+  title = 'AI가 찾은 마음 조각', backLabel = '처음 표현 다시 쓰기',
+  confirmLabel = '이 조각들로 감정 카드 만들기',
 }) {
   const [selected, setSelected] = useState(aiPieces.map((p) => p.name))
   const [showMore, setShowMore] = useState(aiPieces.length == 0) // AI가 못 찾았으면 처음부터 열기
@@ -43,7 +44,7 @@ export default function PiecesScreen({
 
   return (
     <View style={styles.card}>
-      <Text style={styles.label}>오늘의 일기</Text>
+      <Text style={styles.label}>처음 표현</Text>
       <Text style={styles.diary}>"{diary}"</Text>
 
       <Text style={styles.section}>{title}</Text>
@@ -122,7 +123,7 @@ export default function PiecesScreen({
       <Text style={styles.count}>고른 조각 {selected.length} / {MAX_PIECES}</Text>
 
       <TouchableOpacity style={styles.button} onPress={onPressMake}>
-        <Text style={styles.buttonText}>이 조각들로 감정 카드 만들기</Text>
+        <Text style={styles.buttonText}>{confirmLabel}</Text>
       </TouchableOpacity>
 
       <View style={styles.bottomRow}>
