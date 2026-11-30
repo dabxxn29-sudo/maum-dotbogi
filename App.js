@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native'
+import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native'
 import DiaryScreen from './DiaryScreen'
 import ChooseScreen from './ChooseScreen'
 import SplitScreen from './SplitScreen'
@@ -112,7 +112,8 @@ export default function App() {
   }
 
   return (
-    <View style={styles.container}>
+    // 휴대폰처럼 세로가 짧은 화면에서도 아래 버튼까지 내려갈 수 있도록 화면 전체를 스크롤
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {/* 밤하늘 별 */}
       <View style={styles.starRow}>
         <Text style={styles.star}>✦</Text>
@@ -188,12 +189,13 @@ export default function App() {
           onGoExpress={() => setTab('express')}
         />
       )}
-    </View>
+    </ScrollView>
   )
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.sky, paddingTop: 40, paddingLeft: 16, paddingRight: 16 },
+  container: { flex: 1, backgroundColor: COLORS.sky },
+  content: { paddingTop: 40, paddingLeft: 16, paddingRight: 16, paddingBottom: 40 },
   starRow: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
   star: { fontSize: 22, color: COLORS.star },
   starSmall: { fontSize: 14, marginTop: 14 },
