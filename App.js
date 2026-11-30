@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native'
 import DiaryScreen from './DiaryScreen'
 import ChooseScreen from './ChooseScreen'
@@ -37,6 +37,7 @@ const TABS = [
 
 export default function App() {
   const [tab, setTab] = useState('express')
+  const scrollRef = useRef() // 화면 스크롤 (수업 07장 useRef)
   const [keyReady, setKeyReady] = useState(hasApiKey()) // AI 키 준비 여부
 
   // 마음 들여다보기 순서: 'write'(처음 표현) → 'choose'(감정 고르기) → 'split'(마음 쪼개기) → 'card'(감정 카드)
@@ -50,6 +51,11 @@ export default function App() {
 
   // 기록 목록 (useState에만 저장, 새로고침하면 예시 기록으로 돌아감)
   const [records, setRecords] = useState(SAMPLES)
+
+  // 화면이나 탭이 바뀌면 맨 위부터 보이도록 스크롤을 처음으로 (수업 07장 useEffect)
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTo({ y: 0, animated: false })
+  }, [screen, tab])
 
   // ① 처음 표현 → AI ①: 감정 후보 찾기 → ② 감정 고르기
   const onWrite = (text) => {
@@ -113,7 +119,7 @@ export default function App() {
 
   return (
     // 휴대폰처럼 세로가 짧은 화면에서도 아래 버튼까지 내려갈 수 있도록 화면 전체를 스크롤
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={styles.content}>
       {/* 밤하늘 별 */}
       <View style={styles.starRow}>
         <Text style={styles.star}>✦</Text>
@@ -195,7 +201,7 @@ export default function App() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.sky },
-  content: { paddingTop: 40, paddingLeft: 16, paddingRight: 16, paddingBottom: 40 },
+  content: { paddingTop: 40, paddingLeft: 16, paddingRight: 16, paddingBottom: 160 }, // 아래 여백: 휴대폰 브라우저 메뉴 줄에 버튼이 가리지 않게
   starRow: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
   star: { fontSize: 22, color: COLORS.star },
   starSmall: { fontSize: 14, marginTop: 14 },
