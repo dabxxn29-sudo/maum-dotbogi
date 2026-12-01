@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
   hint: { fontSize: 12, color: COLORS.accent, textAlign: 'center' },
   backMix: { fontSize: 13, color: COLORS.star, textAlign: 'center' },
   backTitle: { fontSize: 16, fontWeight: 'bold', color: COLORS.ink, marginTop: 10, textAlign: 'center' },
-  menu: { fontSize: 26, fontWeight: 'bold', color: COLORS.ink, marginTop: 16, textAlign: 'center' },
+  menu: { fontSize: 22, fontWeight: 'bold', color: COLORS.ink, marginTop: 16, textAlign: 'center' },
   reason: { fontSize: 15, color: COLORS.ink, marginTop: 10, textAlign: 'center' },
   line: { fontSize: 15, color: COLORS.ink, marginTop: 14, textAlign: 'center' },
 })
